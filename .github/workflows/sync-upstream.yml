@@ -1,0 +1,37 @@
+# Keeps this fork up to date with GerardPolloRebozado/social-to-mealie:
+# every night GitHub merges the original's main into ours (the same as the
+# "Sync fork" button). Our own changes stay. If the merge can't be done
+# (both changed the same lines), an issue is opened in this repo.
+name: Sync with upstream
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # daily, 03:17 UTC
+  workflow_dispatch:       # "Run workflow" button in the Actions tab
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    if: github.repository == 'bakker/social-to-mealie'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge upstream main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/merge-upstream" -f branch=main --jq '.message'
+
+      - name: Report a failed sync
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "${{ github.repository }}" --state open --search "Sync with upstream failed in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh issue create --repo "${{ github.repository }}" \
+              --title "Sync with upstream failed" \
+              --body "The nightly sync with GerardPolloRebozado/social-to-mealie failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
